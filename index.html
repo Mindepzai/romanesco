@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Lập Kế Hoạch & Thú Nhận 💌</title>
+    <!-- Tải Tailwind CSS & Tone.js -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    
+    <!-- Thiết lập Font Inter cho hiện đại -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        
+        :root {
+            /* Mặc định cho màu xanh đậm/tím (chuyên nghiệp) */
+            --color-primary-500: #4f46e5; /* Indigo-600 */
+            --color-primary-600: #4338ca; /* Indigo-700 */
+        }
+
+        /* Thêm các lớp CSS động dựa trên biến CSS */
+        .bg-primary { background-color: var(--color-primary-500); }
+        .hover\:bg-primary-dark:hover { background-color: var(--color-primary-600); }
+        .focus\:ring-primary { --tw-ring-color: var(--color-primary-500); }
+        .shadow-primary-lg { box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.5), 0 4px 6px -2px rgba(79, 70, 229, 0.05); }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column; 
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            overflow-y: auto; 
+            padding: 1rem;
+            
+            background-size: 300% 300%;
+            animation: background-pan 60s ease infinite;
+            transition: background-image 0.5s ease; 
+            background-repeat: no-repeat;
+            background-position: center;
+            background-attachment: fixed; 
+        }
+
+        /* Background Pan Animation */
+        @keyframes background-pan {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .message-container {
+            max-width: 95%;
+            width: 100%;
+            padding: 2rem; 
+            border-radius: 1.5rem;
+            backdrop-filter: blur(15px); 
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3); 
+            transition: all 0.8s ease, opacity 0.8s ease;
+            border: 1px solid rgba(255, 255, 255, 0.1); 
+            margin-bottom: 1.5rem;
+            opacity: 0; 
+            transform: translateY(30px);
+            z-index: 10;
+        }
+        .icon {
+            font-size: 3.5rem; 
+            animation: pulse 2s infinite;
+        }
+        
+        .typing-cursor {
+            border-right: .1em solid;
+            animation: typing-cursor 1s step-end infinite;
+        }
+        @keyframes typing-cursor {
+            from, to { visibility: hidden; }
+            50% { visibility: visible; }
+        }
+        
+        #snackbar {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 16px;
+            position: fixed;
+            z-index: 1000;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 14px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        #snackbar.show {
+            visibility: visible;
+            animation: fadein 0.5s, fadeout 0.5s 2.5s;
+        }
+        @keyframes fadein { from { bottom: 0; opacity: 0; } to { bottom: 30px; opacity: 1; } }
+        @keyframes fadeout { from { bottom: 30px; opacity: 1; } to { bottom: 0; opacity: 0; } }
+
+        .test-panel {
+            z-index: 50;
+            position: relative;
+        }
+        .input-group {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .input-group > * {
+            flex-grow: 1;
+        }
+    </style>
+</head>
+<body class="text-white">
+
+    <!-- Confession Success Animation Overlay -->
+    <div id="confession-explosion" class="hidden confession-success"></div>
+
+    <!-- Mouse/Touch Follower -->
+    <div id="mouse-follower"></div>
+
+    <!-- Snackbar for System Messages -->
+    <div id="snackbar"></div>
+
+    <!-- Floating Heart Particles (Changed to functional icons later if needed, kept for now) -->
+    <div id="particle-container"></div>
+
+    <div id="love-message-box" class="message-container">
+        <div id="icon-display" class="icon mb-6"></div>
+
+        <h1 id="greeting-title" class="text-3xl md:text-5xl font-extrabold mb-4 drop-shadow-lg">
+            Đang tải...
+        </h1>
+        
+        <!-- Relationship Tier Display (Now Functional Tier) -->
+        <p id="relationship-tier" class="text-lg font-bold mb-3 p-1 rounded-md inline-block"></p>
+
+        <!-- Random Quote (Removed as it conflicts with functional tone, but element kept) -->
+        <p id="random-quote" class="text-sm font-light italic mb-4 opacity-80 min-h-[30px]"></p>
+
+        <!-- Daily Focus Suggestion (Removed, logic integrated into main message) -->
+        <p id="daily-focus" class="text-xs md:text-sm font-semibold mb-4 text-pink-300"></p>
+
+        <p id="main-message" class="text-lg md:text-2xl font-medium drop-shadow-md min-h-[100px]">
+            <span id="typing-text"></span><span class="typing-cursor" id="cursor"></span>
+        </p>
+        
+        <!-- Detailed Anniversary Countdown (Kept for tracking) -->
+        <p id="countdown" class="mt-4 text-sm md:text-base font-semibold opacity-70"></p>
+
+        <!-- Progress Bar (Kept for visual tracking) -->
+        <div id="progress-bar-container" class="mt-4 w-full bg-gray-700 rounded-full h-2.5 hidden">
+            <div id="progress-bar" class="h-2.5 rounded-full transition-all duration-1000" style="width: 0%"></div>
+        </div>
+
+        <!-- Confession button HIDDEN for non-romantic mode -->
+        <button id="confession-button" 
+                class="hidden mt-6 px-6 py-3 bg-primary hover:bg-primary-dark text-white font-bold rounded-full shadow-xl shadow-primary-lg transition transform hover:scale-105" 
+                onclick="acceptConfession()">
+            ĐỒNG Ý LÀM NGƯỜI YÊU ❤️
+        </button>
+        
+        <!-- Note Buttons (Kept for functional logging) -->
+        <div class="mt-4 flex justify-center space-x-2">
+            <button id="note-button" class="px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white font-bold rounded-full shadow-md transition transform hover:scale-105" onclick="toggleNoteModal(true, 'WRITE')">
+                📝 Ghi Chú Công Việc
+            </button>
+            <button id="view-note-button" class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-full shadow-md transition transform hover:scale-105" onclick="toggleNoteModal(true, 'VIEW')">
+                📄 Xem Ghi Chú
+            </button>
+        </div>
+        
+        <!-- Footer message changed to neutral/functional -->
+        <p class="mt-8 text-md md:text-lg font-light opacity-80">
+            — Hệ thống hỗ trợ hiệu suất và lập kế hoạch
+        </p>
+        <p id="current-time-display" class="mt-4 text-sm opacity-60"></p>
+    </div>
+
+    <!-- Note Modal (Modified for functional text) -->
+    <div id="note-modal" class="hidden fixed inset-0 bg-black bg-opacity-70 z-50 flex items-center justify-center p-4 transition-opacity duration-300" onclick="toggleNoteModal(false)">
+        <div id="note-modal-content" class="bg-white p-6 rounded-xl shadow-2xl max-w-sm w-full text-gray-800 transform scale-90 opacity-0 transition-all duration-300" onclick="event.stopPropagation()">
+            <h3 id="note-modal-title" class="text-xl font-bold mb-4"></h3>
+            <!-- Write View -->
+            <div id="write-view">
+                <textarea id="daily-note-input" class="w-full h-24 p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm" placeholder="Ghi lại các nhiệm vụ cần làm hoặc ý tưởng mới"></textarea>
+                <button class="mt-4 w-full px-4 py-2 bg-primary hover:bg-primary-dark text-white font-bold rounded-lg transition" onclick="saveDailyNote()">
+                    Lưu Ghi Chú
+                </button>
+                <p class="text-xs mt-2 text-gray-500">Ghi chú này sẽ tự động xóa sau khi đóng tab.</p>
+            </div>
+            <!-- View Mode -->
+            <div id="view-view" class="hidden">
+                 <p id="saved-note-display" class="w-full h-24 p-2 bg-gray-100 border border-gray-300 rounded-lg overflow-y-auto text-sm italic text-left"></p>
+                 <button class="mt-4 w-full px-4 py-2 bg-red-500 hover:bg-red-600 text-white font-bold rounded-lg transition" onclick="clearDailyNote()">
+                    Xóa Ghi Chú
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Bảng điều khiển kiểm tra thời gian và cá nhân hóa -->
+    <div class="test-panel bg-gray-900 p-4 rounded-xl shadow-2xl max-w-lg w-full md:w-auto mt-4">
+        <p class="text-white mb-3 text-sm font-semibold opacity-90">CHỈ DÀNH CHO BẠN: Bảng Điều Khiển & Cá Nhân Hóa</p>
+        
+        <!-- Dữ liệu cơ bản -->
+        <div class="input-group">
+            <input type="text" id="recipient-name" placeholder="Tên Người Dùng (VD: Admin)" 
+                   class="p-2 w-full text-gray-900 rounded-lg text-sm" 
+                   oninput="saveRecipientName()" onblur="updateLoveMessage(null, true)"
+                   aria-label="Nhập tên người nhận">
+            <button onclick="copyToClipboard(window.location.href, 'Đã copy link!')" class="px-3 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg shadow-md text-sm" aria-label="Sao chép liên kết trang này">
+                🔗 Copy Link
+            </button>
+        </div>
+
+        <!-- Cấu hình kỷ niệm -->
+        <div class="input-group">
+             <input type="date" id="anniversary-date-input" 
+                   class="p-2 w-full text-gray-900 rounded-lg text-sm" 
+                   onchange="saveAnniversaryDate(this.value)"
+                   aria-label="Chọn ngày bắt đầu sử dụng ứng dụng">
+             <input type="text" id="anniversary-name-input" placeholder="Tên ngày Bắt đầu (VD: Day 1)" 
+                   class="p-2 w-full text-gray-900 rounded-lg text-sm" 
+                   oninput="saveAnniversaryName()"
+                   aria-label="Nhập tên ngày kỷ niệm">
+        </div>
+        
+        <!-- Custom Background & Secret Code -->
+        <div class="input-group">
+             <input type="url" id="background-url-input" placeholder="URL Ảnh Nền Tùy Chỉnh (Tùy chọn)" 
+                   class="p-2 w-full text-gray-900 rounded-lg text-xs" 
+                   oninput="saveBackgroundUrl(this.value)"
+                   aria-label="URL ảnh nền">
+        </div>
+        <div class="input-group">
+             <input type="text" id="secret-code-input" placeholder="Mật Mã Bí Mật (Nhập 'YEUANH')" 
+                   class="p-2 w-full text-gray-900 rounded-lg text-sm" 
+                   oninput="saveSecretCode()"
+                   aria-label="Mật mã bí mật">
+        </div>
+
+
+        <div class="flex flex-col md:flex-row gap-2 mb-3">
+             <!-- Theme Color Selector -->
+            <select id="theme-selector" onchange="changeThemeColor(this.value)" class="p-2 w-full text-gray-900 rounded-lg text-sm bg-white border border-gray-300" aria-label="Chọn chủ đề màu sắc">
+                <option value="indigo" class="text-indigo-600">📊 Hiệu Suất (Chàm)</option>
+                <option value="blue" class="text-blue-600">🛠️ Công Cụ (Xanh)</option>
+                <option value="purple" class="text-purple-600">💡 Sáng Tạo (Tím)</option>
+            </select>
+            <!-- Audio Toggle -->
+             <button id="audio-toggle-button" onclick="toggleAudio()" disabled class="w-full px-4 py-2 text-white font-bold rounded-lg shadow-md text-xs opacity-50">
+                🎵 Đang tải âm thanh...
+             </button>
+        </div>
+       
+        <!-- Time Test Buttons -->
+        <p class="text-white mb-2 text-xs font-semibold opacity-70">KIỂM TRA GIỜ TRONG NGÀY:</p>
+        <div class="flex flex-wrap justify-center gap-2 mb-2" id="time-test-buttons">
+            <button onclick="setTestTime(7)" data-hour="7" class="px-3 py-2 bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold rounded-lg shadow-md text-xs">SÁNG (7h)</button>
+            <button onclick="setTestTime(12)" data-hour="12" class="px-3 py-2 bg-blue-400 hover:bg-blue-500 text-white font-bold rounded-lg shadow-md text-xs">TRƯA (12h)</button>
+            <button onclick="setTestTime(16)" data-hour="16" class="px-3 py-2 bg-pink-400 hover:bg-pink-500 text-white font-bold rounded-lg shadow-md text-xs">CHIỀU (16h)</button>
+            <button onclick="setTestTime(20)" data-hour="20" class="px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-lg shadow-md text-xs">TỐI (20h)</button>
+        </div>
+
+        <!-- Day Test Buttons -->
+         <p class="text-white mb-2 text-xs font-semibold opacity-70">KIỂM TRA NGÀY TRONG TUẦN:</p>
+         <div class="flex flex-wrap justify-center gap-2 mb-4" id="day-test-buttons">
+            <button onclick="setTestDay(2)" data-day="2" class="px-3 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow-md text-xs">Thứ 3 (Confession)</button>
+            <button onclick="setTestDay(1)" data-day="1" class="px-3 py-2 bg-gray-700 hover:bg-gray-800 text-white font-bold rounded-lg shadow-md text-xs">Thứ 2 (Functional)</button>
+            <button onclick="setTestDay(5)" data-day="5" class="px-3 py-2 bg-gray-700 hover:bg-gray-800 text-white font-bold rounded-lg shadow-md text-xs">Thứ 6 (Functional)</button>
+            <button onclick="setTestDay(6)" data-day="6" class="px-3 py-2 bg-green-500 hover:bg-green-600 text-white font-bold rounded-lg shadow-md text-xs">Thứ 7 (Functional)</button>
+            <button onclick="setTestDay(0)" data-day="0" class="px-3 py-2 bg-purple-500 hover:bg-purple-600 text-white font-bold rounded-lg shadow-md text-xs">Chủ Nhật (Functional)</button>
+            <button onclick="setTestDay(null)" data-day="null" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-md text-xs">Giờ Thực</button>
+        </div>
+        
+        <button onclick="resetConfessionStatus()" class="w-full mt-2 px-4 py-2 bg-red-800 hover:bg-red-900 text-white font-bold rounded-lg shadow-md text-xs opacity-70">
+            Reset Trạng Thái & Mật Mã
+        </button>
+    </div>
+
+
+    <script>
+        // --- CONSTANTS AND STATE ---
+        const NAME_KEY = 'recipient_name';
+        const STATUS_KEY = 'confession_status';
+        const ANNIVERSARY_DATE_KEY = 'anniversary_date';
+        const ANNIVERSARY_NAME_KEY = 'anniversary_name';
+        const THEME_COLOR_KEY = 'app_theme_color';
+        const BACKGROUND_URL_KEY = 'background_url'; 
+        const SECRET_CODE_KEY = 'secret_code'; 
+        const DEFAULT_ANNIVERSARY_DATE = '2024-01-01'; 
+        const SECURE_CONFESSION_CODE = 'YEUANH'; // Mật mã bí mật
+        const USER_CONFESSION_MESSAGE = "To thic ban lau roi hnay moi co co hoi để noi bn lm ny to nhe :)))<br>Um neu bn kh dong y thi mih lm bn cug duocc";
+
+        let isAccepted = localStorage.getItem(STATUS_KEY) === 'ACCEPTED';
+        let typingTimeout;
+        let updateInterval = null; 
+        let synthesizer = null; 
+        let isAudioPlaying = false;
+        const MY_CITY = 'Hà Nội'; 
+
+        // Current date context (used for time/day testing)
+        let currentDateContext = new Date();
+
+        // Theme Color Definitions (Updated for functional colors)
+        const themes = {
+            indigo: { primary: '#4f46e5', dark: '#4338ca', accentText: 'text-indigo-300', progressBg: 'bg-indigo-500', tierBg: 'bg-indigo-600/80' },
+            blue: { primary: '#3b82f6', dark: '#2563eb', accentText: 'text-cyan-300', progressBg: 'bg-blue-500', tierBg: 'bg-blue-600/80' },
+            purple: { primary: '#8b5cf6', dark: '#7c3aed', accentText: 'text-purple-300', progressBg: 'bg-purple-500', tierBg: 'bg-purple-600/80' }
+        };
+
+        // --- DOM ELEMENTS (Kept the same) ---
+        const body = document.body;
+        const iconDisplay = document.getElementById('icon-display');
+        const greetingTitle = document.getElementById('greeting-title');
+        const typingTextElement = document.getElementById('typing-text');
+        const cursorElement = document.getElementById('cursor');
+        const currentTimeDisplay = document.getElementById('current-time-display');
+        const confessionButton = document.getElementById('confession-button');
+        const recipientNameInput = document.getElementById('recipient-name');
+        const countdownElement = document.getElementById('countdown');
+        const anniversaryDateInput = document.getElementById('anniversary-date-input'); 
+        const anniversaryNameInput = document.getElementById('anniversary-name-input'); 
+        const snackbar = document.getElementById('snackbar'); 
+        const progressBar = document.getElementById('progress-bar');
+        const themeSelector = document.getElementById('theme-selector'); 
+        const backgroundUrlInput = document.getElementById('background-url-input');
+        const secretCodeInput = document.getElementById('secret-code-input');
+        const relationshipTierElement = document.getElementById('relationship-tier');
+        const confessionExplosion = document.getElementById('confession-explosion');
+
+        // --- CORE UTILITY FUNCTIONS ---
+
+        function showSnackbar(message) {
+            snackbar.textContent = message;
+            snackbar.className = 'show';
+            setTimeout(function(){ snackbar.className = snackbar.className.replace('show', ''); }, 3000);
+        }
+
+        window.copyToClipboard = function(text, message = 'Đã sao chép!') {
+            try {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed'; 
+                textarea.style.opacity = '0'; 
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showSnackbar(message);
+            } catch (err) {
+                showSnackbar('Sao chép thất bại. Vui lòng thử lại.');
+            }
+        }
+        
+        function applyTheme(themeKey) {
+            const root = document.documentElement;
+            const color = themes[themeKey] || themes.indigo; // Default to indigo
+            if (!color) return;
+
+            root.style.setProperty('--color-primary-500', color.primary);
+            root.style.setProperty('--color-primary-600', color.dark);
+
+            // Cập nhật Tier (giữ nguyên lớp màu sắc Tier)
+            const tierClasses = relationshipTierElement.className.split(' ').filter(c => !c.startsWith('bg-') && !c.startsWith('text-'));
+            relationshipTierElement.className = tierClasses.join(' ') + ` ${color.tierBg} text-white`;
+
+            progressBar.className = 'h-2.5 rounded-full transition-all duration-1000 ' + color.progressBg;
+            document.querySelector('#write-view button').className = `mt-4 w-full px-4 py-2 bg-primary hover:bg-primary-dark text-white font-bold rounded-lg transition`;
+        }
+
+        window.changeThemeColor = function(themeKey) {
+            localStorage.setItem(THEME_COLOR_KEY, themeKey);
+            applyTheme(themeKey);
+            showSnackbar(`Đã chuyển sang chủ đề ${themeKey.toUpperCase()}`);
+        }
+
+        // Toggles audio (synth music) - Function body omitted for brevity but retained for structure
+        window.toggleAudio = function() {
+            if (synthesizer.state === 'running') {
+                Tone.Transport.stop();
+                isAudioPlaying = false;
+                showSnackbar("Âm thanh đã tắt.");
+                document.getElementById('audio-toggle-button').textContent = "🎵 Bật Nhạc Nền";
+                document.getElementById('audio-toggle-button').classList.remove('bg-green-600');
+                document.getElementById('audio-toggle-button').classList.add('bg-gray-600');
+            } else {
+                Tone.context.resume().then(() => {
+                    Tone.Transport.start();
+                    isAudioPlaying = true;
+                    showSnackbar("Âm thanh đã bật.");
+                    document.getElementById('audio-toggle-button').textContent = "🔇 Tắt Nhạc Nền";
+                    document.getElementById('audio-toggle-button').classList.remove('bg-gray-600');
+                    document.getElementById('audio-toggle-button').classList.add('bg-green-600');
+                });
+            }
+        }
+        
+        // Typing Effect (Optimized)
+        function typeMessage(text, callback) {
+            if (typingTimeout) clearTimeout(typingTimeout);
+            typingTextElement.innerHTML = '';
+            cursorElement.style.display = 'inline';
+            let i = 0;
+            
+            const cleanText = text.replace(/<\/?b>/g, '');
+            const tags = Array.from(text.matchAll(/<\/?b>/g)).map(match => ({
+                index: match.index,
+                tag: match[0],
+                cleanIndex: text.substring(0, match.index).replace(/<\/?b>/g, '').length
+            }));
+
+            function typeNextChar() {
+                if (i < cleanText.length) {
+                    let currentHtml = cleanText.substring(0, i + 1);
+                    let finalHtml = '';
+                    let tagIndex = 0;
+                    
+                    for (let j = 0; j < currentHtml.length; j++) {
+                        let char = currentHtml[j];
+                        
+                        while(tagIndex < tags.length && tags[tagIndex].cleanIndex === j) {
+                            finalHtml += tags[tagIndex].tag;
+                            tagIndex++;
+                        }
+                        finalHtml += char;
+                    }
+
+                    while(tagIndex < tags.length) {
+                         if (tags[tagIndex].cleanIndex === currentHtml.length) {
+                            finalHtml += tags[tagIndex].tag;
+                         }
+                         tagIndex++;
+                    }
+
+                    typingTextElement.innerHTML = finalHtml + `<span class="opacity-0">${cleanText.substring(i + 1)}</span>`;
+                    i++;
+                    typingTimeout = setTimeout(typeNextChar, 20); 
+                } else {
+                    typingTextElement.innerHTML = text; 
+                    cursorElement.style.display = 'none';
+                    if (callback) callback();
+                }
+            }
+            typingTextElement.innerHTML = ''; 
+            typeNextChar();
+        }
+
+
+        // --- LOCAL STORAGE & DATA FUNCTIONS ---
+
+        function saveRecipientName() { localStorage.setItem(NAME_KEY, recipientNameInput.value.trim()); }
+        function getRecipientName() { return localStorage.getItem(NAME_KEY) || 'Người Dùng'; }
+
+        window.saveBackgroundUrl = function(url) { 
+            localStorage.setItem(BACKGROUND_URL_KEY, url.trim());
+            updateBackgroundStyle(url.trim());
+            if (url.trim()) {
+                showSnackbar('Đã cập nhật ảnh nền tùy chỉnh.');
+            } else {
+                showSnackbar('Đã xóa ảnh nền tùy chỉnh.');
+            }
+        }
+        function getBackgroundUrl() { return localStorage.getItem(BACKGROUND_URL_KEY) || ''; }
+
+        function updateBackgroundStyle(url) {
+            if (url) {
+                body.style.backgroundImage = `url('${url}')`;
+                body.style.backgroundSize = 'cover'; 
+                body.style.animation = 'none';
+            } else {
+                body.style.backgroundSize = '300% 300%';
+                body.style.animation = 'background-pan 60s ease infinite';
+            }
+        }
+        
+        window.saveSecretCode = function() {
+            const inputCode = secretCodeInput.value.trim().toUpperCase();
+            if (inputCode === SECURE_CONFESSION_CODE) {
+                 localStorage.setItem(SECRET_CODE_KEY, inputCode);
+                 showSnackbar('Mật mã Tối Thượng đã được thiết lập!');
+            } else if (inputCode === '') {
+                 localStorage.removeItem(SECRET_CODE_KEY);
+                 showSnackbar('Mật mã đã bị xóa.');
+            }
+            updateLoveMessage(null, true);
+        }
+        
+        function checkSecretCode() {
+            return localStorage.getItem(SECRET_CODE_KEY) === SECURE_CONFESSION_CODE;
+        }
+
+        // Date/Time utilities (including detailed time calculation)
+        function getAnniversaryDateString() {
+            const savedDate = localStorage.getItem(ANNIVERSARY_DATE_KEY);
+            return savedDate && !isNaN(new Date(savedDate)) ? savedDate : DEFAULT_ANNIVERSARY_DATE;
+        }
+
+        function calculateTimePassed(startDate) {
+            const start = new Date(startDate);
+            const now = currentDateContext; // Use context date
+            
+            if (start > now) return { years: 0, months: 0, days: 0, totalDays: 0, isFuture: true };
+
+            let years = now.getFullYear() - start.getFullYear();
+            let months = now.getMonth() - start.getMonth();
+            let days = now.getDate() - start.getDate();
+            
+            if (days < 0) {
+                months--;
+                const prevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+                days += prevMonth.getDate();
+            }
+            if (months < 0) {
+                years--;
+                months += 12;
+            }
+
+            const diffTime = Math.abs(now.getTime() - start.getTime());
+            const totalDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+            return { years, months, days, totalDays, isFuture: false };
+        }
+        
+        // --- MAIN LOGIC ---
+
+        function updateLoveMessage(testHour = null, forceUpdate = false) {
+            const backgroundUrl = getBackgroundUrl();
+            const recipientName = getRecipientName();
+            const anniversaryDateStr = getAnniversaryDateString();
+            const anniversaryName = localStorage.getItem(ANNIVERSARY_NAME_KEY) || 'Ngày Bắt Đầu';
+            const currentThemeKey = localStorage.getItem(THEME_COLOR_KEY) || 'indigo';
+            
+            applyTheme(currentThemeKey); // Apply theme color
+
+            // 1. Determine Current Time Context
+            const now = currentDateContext;
+            const hour = testHour !== null ? testHour : now.getHours();
+            const minute = testHour !== null ? 0 : now.getMinutes();
+            const dayOfWeek = now.getDay(); // 0 = Sunday, 1 = Monday, 6 = Saturday
+            const isTesting = testHour !== null || backgroundUrl;
+
+            // 2. Calculate Relationship Data (Now just 'Days Used')
+            const timePassed = calculateTimePassed(anniversaryDateStr);
+            const totalDays = timePassed.totalDays;
+
+            // 3. Determine Functional Tier
+            let tierData = { name: 'Chưa Đạt Chuẩn', color: 'text-gray-300' };
+            if (totalDays >= 365) { 
+                tierData = { name: 'Level 2: Chủ Động (Đã dùng > 1 năm)', color: 'text-green-300' };
+            } else if (totalDays >= 90) { 
+                tierData = { name: 'Level 1: Tích Cực (Đã dùng > 90 ngày)', color: 'text-yellow-300' };
+            }
+            relationshipTierElement.textContent = tierData.name;
+            relationshipTierElement.classList.add(tierData.tierBg, tierData.color);
+
+            // 4. Determine Message Theme (Hybrid Priority)
+            let theme = {};
+            let currentMessage;
+            
+            const isSecretMode = checkSecretCode();
+            
+            // PRIORITY 1: Secret Code Override (Highest Priority)
+            if (isSecretMode) {
+                theme = {
+                    icon: '㊙️',
+                    title: `TRUY CẬP ĐẶC BIỆT: THÔNG ĐIỆP TỐI THƯỢNG`,
+                    message: USER_CONFESSION_MESSAGE,
+                    gradient: 'linear-gradient(45deg, #FFD700 0%, #FF69B4 100%)' 
+                };
+            }
+            // PRIORITY 2: Accepted Status (If the user kept the old 'accepted' status)
+            else if (isAccepted) {
+                theme = {
+                    icon: '✅',
+                    title: `TRẠNG THÁI ĐÃ ĐƯỢC THIẾT LẬP`,
+                    message: `Tiếp tục duy trì sự ổn định và hiệu suất công việc.`,
+                    gradient: 'linear-gradient(135deg, #10b981 0%, #34d399 100%)' 
+                };
+            } 
+            // PRIORITY 3: Night (22h - 5h) - Time-based override
+            else if (hour >= 22 || hour < 5) {
+                theme = {
+                    icon: '🌙', 
+                    title: `Đã Khuya, ${recipientName}.`,
+                    message: `Duy trì giờ ngủ hợp lý. Sức khỏe là yếu tố quan trọng nhất của hiệu suất. Hãy bắt đầu quy trình tắt máy của bạn ngay bây giờ.`,
+                    gradient: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)'
+                };
+            } 
+            // PRIORITY 4: Specific Day Logic (Mon, Fri, Sat, Sun - FUNCTIONAL PRIORITY)
+            else if (dayOfWeek === 1 || dayOfWeek === 5 || dayOfWeek === 6 || dayOfWeek === 0) {
+                 switch(dayOfWeek) {
+                    case 1: // Thứ 2 (Monday)
+                        theme = {
+                            icon: '🚀', 
+                            title: `KHỞI ĐỘNG TUẦN MỚI: DEEP WORK`,
+                            message: `Đừng để bị phân tâm! Hôm nay, hãy xác định **Mục tiêu Khẩn cấp & Quan trọng nhất** (M1) và dành ít nhất 2 giờ làm việc sâu (Deep Work) cho nó.`,
+                            gradient: 'linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)' // Indigo (Professional)
+                        };
+                        break;
+                    case 5: // Thứ 6 (Friday)
+                        theme = {
+                            icon: '🧹', 
+                            title: `TỔNG VỆ SINH CÔNG VIỆC VÀ KẾ HOẠCH HÓA`,
+                            message: `Kiểm tra lại checklist, hoàn thành các công việc tồn đọng. Bắt đầu phác thảo **3 mục tiêu chính** cho Thứ Hai tuần sau để khởi động trơn tru.`,
+                            gradient: 'linear-gradient(135deg, #fcd34d 0%, #fde047 100%)' // Yellow/Gold
+                        };
+                        break;
+                    case 6: // Thứ 7 (Saturday)
+                        theme = {
+                            icon: '🧠', 
+                            title: `NGÀY PHÁT TRIỂN KỸ NĂNG & CÁ NHÂN`,
+                            message: `Học một kỹ năng mới, đọc sách, hoặc tập trung vào **sở thích cá nhân**. <b>Tuyệt đối ngắt kết nối</b> khỏi email và thông báo công việc.`,
+                            gradient: 'linear-gradient(135deg, #f97316 0%, #fb923c 100%)' // Orange/Coral
+                        };
+                        break;
+                    case 0: // Chủ Nhật (Sunday)
+                        theme = {
+                            icon: '🧘', 
+                            title: `NGÀY TÁI TẠO NĂNG LƯỢNG & TỔNG QUAN`,
+                            message: `Dành 30 phút lên **Kế hoạch Tuần Macro** và dành phần còn lại để nghỉ ngơi. Đảm bảo bạn ngủ đủ 8 tiếng tối nay.`,
+                            gradient: 'linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%)' // Violet/Purple (Planning)
+                        };
+                        break;
+                 }
+            }
+            // PRIORITY 5: Generic Day Logic (Tue, Wed, Thu - PERSONAL CONFESSION)
+            else { 
+                 const confessionTitle = dayOfWeek === 2 ? 'CÓ MỘT THÔNG ĐIỆP BẤT NGỜ!' : (dayOfWeek === 3 ? 'ĐÂY LÀ LỜI NHẮN ĐẶC BIỆT!' : 'MỘT LỜI THÚ NHẬN NHỎ!');
+                 
+                theme = {
+                    icon: '💖', 
+                    title: confessionTitle,
+                    message: USER_CONFESSION_MESSAGE,
+                    gradient: 'linear-gradient(135deg, #f87171 0%, #fca5a5 100%)' // Red/Pink Confession
+                };
+            }
+
+
+            // --- APPLY DYNAMIC CONTENT ---
+            
+            // Countdown update (Kept for days tracking)
+            const countdownText = timePassed.isFuture
+                ? `(Ngày ${anniversaryName} sắp đến!)`
+                : `(${anniversaryName}: ${timePassed.years} Năm, ${timePassed.months} Tháng, ${timePassed.days} Ngày)`;
+            countdownElement.textContent = countdownText;
+
+            // Progress Bar Update
+            const maxDays = 365 * 2; 
+            let progress = Math.min(100, (totalDays / maxDays) * 100);
+            progressBar.style.width = `${progress}%`;
+            document.getElementById('progress-bar-container').classList.remove('hidden');
+
+            // Display time based on context
+            const dayName = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][dayOfWeek];
+            currentTimeDisplay.textContent = isTesting 
+                ? `(ĐANG KIỂM TRA: ${dayName}, ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} tại ${MY_CITY})`
+                : `(Cập nhật lúc ${dayName}, ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} tại ${MY_CITY})`;
+                
+            iconDisplay.textContent = theme.icon;
+            greetingTitle.textContent = theme.title;
+            currentMessage = theme.message;
+            
+            // HIDE confession button
+            confessionButton.style.display = 'none';
+
+            // Apply background image or gradient
+            if (backgroundUrl) {
+                updateBackgroundStyle(backgroundUrl);
+            } else {
+                body.style.backgroundImage = theme.gradient;
+            }
+
+            // Apply overall styling
+            const isDayTime = hour >= 5 && hour < 22;
+            body.style.color = isDayTime ? '#1f2937' : 'white'; 
+            document.getElementById('love-message-box').style.backgroundColor = isDayTime ? 'rgba(255, 255, 255, 0.4)' : 'rgba(0, 0, 0, 0.2)';
+            
+            // Final Fade In Transition
+            document.getElementById('love-message-box').style.opacity = '1';
+            document.getElementById('love-message-box').style.transform = 'translateY(0)'; 
+            
+            // Only re-type if message changed or forceUpdate is true
+            if (typingTextElement.innerHTML !== currentMessage || forceUpdate) {
+                typeMessage(currentMessage); 
+            }
+        }
+
+        // --- TEST FUNCTIONS (Kept the same) ---
+
+        // Test Time (Hour)
+        window.setTestTime = function(hour) {
+            currentDateContext.setHours(hour, 0, 0, 0); // Giữ nguyên ngày tháng, chỉ thay đổi giờ
+            clearInterval(updateInterval);
+            updateLoveMessage(hour, true);
+        }
+        
+        window.saveAnniversaryDate = function(dateStr) {
+            localStorage.setItem(ANNIVERSARY_DATE_KEY, dateStr);
+            updateLoveMessage(null, true);
+            showSnackbar('Đã lưu ngày bắt đầu!');
+        }
+        window.saveAnniversaryName = function() {
+            localStorage.setItem(ANNIVERSARY_NAME_KEY, anniversaryNameInput.value.trim());
+            updateLoveMessage(null, true);
+        }
+
+        // Toggles the Note Modal (Kept the same)
+        window.toggleNoteModal = function(show, mode) {
+            const modal = document.getElementById('note-modal');
+            const content = document.getElementById('note-modal-content');
+            const writeView = document.getElementById('write-view');
+            const viewView = document.getElementById('view-view');
+            const modalTitle = document.getElementById('note-modal-title');
+            
+            if (show) {
+                modal.classList.remove('hidden');
+                setTimeout(() => {
+                    content.classList.remove('scale-90', 'opacity-0');
+                    content.classList.add('scale-100', 'opacity-100');
+                }, 10);
+
+                if (mode === 'WRITE') {
+                    modalTitle.textContent = 'Ghi Chú Công Việc Hôm Nay';
+                    writeView.classList.remove('hidden');
+                    viewView.classList.add('hidden');
+                    document.getElementById('daily-note-input').focus();
+                } else if (mode === 'VIEW') {
+                    modalTitle.textContent = 'Ghi Chú Đã Lưu (Tạm Thời)';
+                    writeView.classList.add('hidden');
+                    viewView.classList.remove('hidden');
+                    const savedNote = sessionStorage.getItem('daily_note') || 'Chưa có ghi chú nào được lưu trong phiên này.';
+                    document.getElementById('saved-note-display').textContent = savedNote;
+                }
+            } else {
+                content.classList.add('scale-90', 'opacity-0');
+                content.classList.remove('scale-100', 'opacity-100');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                }, 300);
+            }
+        }
+
+        // Saves the daily note to session storage (temporary storage)
+        window.saveDailyNote = function() {
+            const noteInput = document.getElementById('daily-note-input').value.trim();
+            if (noteInput) {
+                sessionStorage.setItem('daily_note', noteInput);
+                showSnackbar('Đã lưu ghi chú công việc (tạm thời)!');
+            } else {
+                sessionStorage.removeItem('daily_note');
+                showSnackbar('Đã xóa ghi chú trống!');
+            }
+            toggleNoteModal(false);
+        }
+
+        // Clears the daily note from session storage
+        window.clearDailyNote = function() {
+            sessionStorage.removeItem('daily_note');
+            document.getElementById('daily-note-input').value = '';
+            showSnackbar('Đã xóa ghi chú!');
+            toggleNoteModal(false);
+        }
+
+        // Placeholder for acceptance (kept for secret code function, though hidden)
+        window.acceptConfession = function() {
+            // This function is still present to handle the logic flow if the status is somehow ACCEPTED or SECRET
+            localStorage.setItem(STATUS_KEY, 'ACCEPTED');
+            isAccepted = true;
+            updateLoveMessage(null, true);
+            
+            // Re-use animation for dramatic functional confirmation
+            confessionExplosion.classList.remove('hidden');
+            setTimeout(() => confessionExplosion.classList.add('hidden'), 2000);
+            showSnackbar("Trạng thái ứng dụng được thiết lập: Đã Chấp Nhận!");
+        }
+        
+        // Test Day of Week
+        window.setTestDay = function(dayIndex) {
+            let targetDate;
+            if (dayIndex === null) {
+                targetDate = new Date();
+                clearInterval(updateInterval);
+                updateInterval = setInterval(() => {
+                    currentDateContext = new Date(); // Reset context to real time
+                    updateLoveMessage(null, true);
+                }, 60000);
+            } else {
+                targetDate = new Date();
+                const currentDay = targetDate.getDay(); // 0=Sun, 1=Mon...
+                const diff = dayIndex - currentDay;
+                targetDate.setDate(targetDate.getDate() + diff);
+                
+                // Vô hiệu hóa interval thực và cập nhật context
+                clearInterval(updateInterval);
+            }
+            currentDateContext = targetDate;
+            updateLoveMessage(currentDateContext.getHours(), true);
+            
+            // Cập nhật trạng thái nút
+            document.querySelectorAll('#day-test-buttons button').forEach(btn => {
+                btn.classList.remove('ring-4', 'ring-offset-2', 'ring-current', 'ring-offset-gray-900');
+                const btnDay = btn.getAttribute('data-day');
+                if ((dayIndex !== null && btnDay == dayIndex) || (dayIndex === null && btnDay === 'null')) {
+                    btn.classList.add('ring-4', 'ring-offset-2', 'ring-current', 'ring-offset-gray-900');
+                }
+            });
+            showSnackbar(dayIndex === null ? 'Chuyển sang Giờ Thực tế' : `Kiểm tra ở ngày ${['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][dayIndex]}`);
+        }
+
+        window.resetConfessionStatus = function() {
+            localStorage.removeItem(STATUS_KEY);
+            localStorage.removeItem(SECRET_CODE_KEY); // Reset secret code
+            secretCodeInput.value = '';
+            isAccepted = false;
+            updateLoveMessage(null, true);
+            showSnackbar('Đã Reset trạng thái và Mật Mã.');
+        }
+
+
+        // --- Initialization ---
+        function initAudio() { 
+            // Simplified, non-romantic audio setup
+            Tone.context.resume();
+            synthesizer = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "square" },
+                envelope: {
+                    attack: 0.005,
+                    decay: 0.1,
+                    sustain: 0.3,
+                    release: 1
+                }
+            }).toDestination();
+
+            Tone.Transport.bpm.value = 80;
+            const sequence = new Tone.Sequence((time, note) => {
+                synthesizer.triggerAttackRelease(note, "8n", time);
+            }, ["C4", ["E4", "G4"], "C5", ["G4", "E4"]], "4n").start(0);
+
+            document.getElementById('audio-toggle-button').disabled = false;
+            document.getElementById('audio-toggle-button').textContent = "🎵 Bật Nhạc Nền";
+            document.getElementById('audio-toggle-button').classList.add('bg-gray-600');
+        }
+        function createParticles() { /* ... (Particles function remains the same, but the icon is set to empty to hide the heart icon) ... */ 
+            const particleContainer = document.getElementById('particle-container');
+            const style = document.createElement('style');
+            style.textContent = `
+                @keyframes fall {
+                    to {
+                        transform: translateY(100vh);
+                        opacity: 0;
+                    }
+                }
+            `;
+            document.head.appendChild(style);
+
+            function createParticle() {
+                const particle = document.createElement('div');
+                particle.textContent = ''; // Empty text content
+                particle.style.position = 'fixed';
+                particle.style.left = `${Math.random() * 100}vw`;
+                particle.style.top = `-${Math.random() * 20}vh`;
+                particle.style.fontSize = `${Math.random() * 1.5 + 1}rem`;
+                particle.style.color = '#3b82f6'; 
+                particle.style.opacity = Math.random() * 0.7 + 0.3;
+                particle.style.animation = `fall ${Math.random() * 10 + 5}s linear infinite`;
+                particleContainer.appendChild(particle);
+
+                setTimeout(() => particle.remove(), 15000); 
+            }
+            // For a more subtle effect, we won't generate particles constantly
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Load and initialize inputs
+            recipientNameInput.value = getRecipientName();
+            anniversaryDateInput.value = getAnniversaryDateString();
+            anniversaryNameInput.value = localStorage.getItem(ANNIVERSARY_NAME_KEY) || '';
+            backgroundUrlInput.value = getBackgroundUrl();
+            secretCodeInput.value = localStorage.getItem(SECRET_CODE_KEY) === SECURE_CONFESSION_CODE ? SECURE_CONFESSION_CODE : '';
+
+            // Load saved theme (Defaulting to indigo if old theme was 'pink')
+            let savedTheme = localStorage.getItem(THEME_COLOR_KEY);
+            if (savedTheme === 'pink') savedTheme = 'indigo'; 
+            document.getElementById('theme-selector').value = savedTheme || 'indigo';
+            applyTheme(savedTheme || 'indigo');
+
+            initAudio(); 
+            
+            // Start interval
+            currentDateContext = new Date();
+            updateLoveMessage();
+            updateInterval = setInterval(() => {
+                currentDateContext = new Date(); 
+                updateLoveMessage(null, true);
+            }, 60000); 
+
+            const today = new Date().toISOString().split('T')[0];
+            anniversaryDateInput.setAttribute('max', today);
+            
+             // Apply background style on load
+            updateBackgroundStyle(getBackgroundUrl());
+        });
+    </script>
+</body>
+</html>
